@@ -1,0 +1,49 @@
+name: Node.js CI
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 安裝 Node.js 與 yarn
+        uses: actions/setup-node@v3
+        with:
+            node-version: 20
+            cache: "yarn"
+      - name: install, lint, test
+        run: |
+              yarn install
+              yarn lint
+              yarn test
+        env:
+             SUPABASE_SERVICE_KEY: "${{ secrets.SUPABASE_ANON_KEY }}"
+             SUPABASE_URL: "${{ secrets.SUPABASE_URL }}"
+  deploy:
+    needs: test
+    permissions:
+      contents: 'read'
+      id-token: 'write'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 設定 Node, yarn
+        uses: actions/setup-node@v3
+        with:
+            node-version: 20
+            cache: "yarn"
+      - name: Google Auth
+        id: auth
+        uses: "google-github-actions/auth@v2"
+        with:
+          token_format: "access_token"
+          workload_identity_provider: "${{ secrets.WIF_PROVIDER }}"
+          service_account: "${{ secrets.WIF_SERVICE_ACCOUNT }}"
+      - name: 設定 Google Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+      - name: 部署到 Google Cloud Functions
+        run: yarn deploy
